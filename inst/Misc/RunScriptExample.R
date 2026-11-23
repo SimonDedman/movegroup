@@ -52,7 +52,13 @@ updist <- st_distance(x = centre,
                       y = up,
                       by_element = TRUE)
 meandist <- cbind(rightdist, downdist, leftdist, updist)
-AllDailies$meandist <- rowMeans(meandist, na.rm = TRUE)
+# lon025/lon975/lat025/lat975 are 2.5 and 97.5% posterior percentiles, so the mean distance is the
+# 95% CI half-width (~1.96 SD). move expects the SD, so divide by qnorm(0.975). Equivalent to
+# movegroup::moveLocErrorCalc(AllDailies, projectedcrs = 3857, ci = 0.95).
+# NOTE 2026-11-23: EPSG 3857 (Web Mercator) stretches distances by 1/cos(lat), ~1.4x at 44N.
+# Prefer movegroup::moveLocErrorCalc(AllDailies) instead of this block: it measures great circle
+# distances (no projection) and divides by qnorm(0.975).
+AllDailies$meandist <- rowMeans(meandist, na.rm = TRUE) / stats::qnorm(0.975)
 
 # Datetime must be POSIXct
 AllDailies$Datetime <- as.POSIXct.Date(AllDailies$Date)
