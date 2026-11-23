@@ -78,7 +78,9 @@ distribution, the result is an approximation of the standard deviation.
 If you have no confidence limits (raw GPS, raw Argos without a state space model, acoustic
 telemetry), do not use this function: pass a standard deviation in metres directly to
 movegroup(moveLocError). See the "Location error" section of the vignette for values by data
-type.
+type. The sources, quotes, and arithmetic behind those values are in
+system.file("Misc", "location_error_sources.md", package = "movegroup") and, for boat GPS in
+active tracking, system.file("Misc", "boat_gps_sources.md", package = "movegroup").
 }
 \examples{
 data(argosFiltered)

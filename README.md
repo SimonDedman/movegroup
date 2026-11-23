@@ -471,7 +471,13 @@ smoother and larger. Versions of movegroup before 2026.11 returned the
 the detection range for acoustic data; results produced that way should
 be rerun.
 
-Find your data type below and follow its steps.
+Find your data type below and follow its steps. The sources, verbatim
+quotes, and arithmetic behind this section are in
+[location_error_sources.md](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md),
+and for boat GPS in active tracking,
+[boat_gps_sources.md](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/boat_gps_sources.md);
+both are also installed with the package, in
+`system.file("Misc", package = "movegroup")`.
 
 #### 1. State space model output with confidence limits (e.g. aniMotum)
 
@@ -533,7 +539,9 @@ ellipse “included the true position only 15–29% of the time for location
 codes 3, 2, 1, and A” ([Boyd & Brightsmith,
 2013](https://doi.org/10.1371/journal.pone.0063051)). Fitting a state
 space model (route 1) handles ellipses properly and is the better
-option.
+option. Other ways to reduce an ellipse to one SD are compared in
+[location_error_sources.md, section
+2](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#2-argos-kalman-error-ellipses-semi-major-semi-minor-orientation).
 
 #### 3. Raw Argos data with location classes only
 
@@ -579,7 +587,9 @@ al. (2010)](https://doi.org/10.1371/journal.pone.0008677), Table 4.
 Errors vary with species and dive behaviour: Costa et al. found much
 larger LC A and B errors for deep-diving elephant seals. Longitude
 errors are typically larger than latitude errors, which a single SD
-can’t represent.
+can’t represent. Per-class values from further studies are in
+[location_error_sources.md, section
+1](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#1-argos-location-classes-least-squares-and-kalman).
 
 ``` r
 lcSD <- c("3" = 314, "2" = 440, "1" = 840, "0" = 1750, "A" = 980, "B" = 1261) # Kalman filter column
@@ -609,7 +619,9 @@ In order of preference:
     heavy tail, so consider the larger value or filtering poor fixes.
 
 2.  **Use published values for your tag type**, converted to an SD (see
-    the conversion table below):
+    the conversion table below; more values are in
+    [location_error_sources.md, section
+    3](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#3-gps)):
 
     - Fastloc GPS (marine animals): “when Fastloc-GPS locations were
       calculated using 4 GPS satellites, 50% of locations were within 36
@@ -662,7 +674,8 @@ isn’t stated). No published at-sea comparison of a boat receiver with a
 phone was found. Either way, the error is dominated by the distance
 between boat and animal. If you stayed within D metres of the animal for
 about 95% of fixes, SD ≈ D / 2.45; adding the GPS error, √(SD_D² +
-SD_GPS²), changes this little.
+SD_GPS²), changes this little. Sources and their caveats:
+[boat_gps_sources.md](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/boat_gps_sources.md).
 
 #### 5. Passive acoustic telemetry
 
@@ -676,7 +689,10 @@ range of 300 m ([Lubitz et al.,
 distance from the receiver to reassigned detection locations, 216 ± 118
 m ([Hardin et al., 2024](https://doi.org/10.1098/rsos.231152)). Most
 passed a range directly, which by the definition above overestimates the
-SD. To convert detection range to location error distance:
+SD. Their stated reasoning is quoted in [location_error_sources.md,
+section
+4](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#4-passive-acoustic-telemetry).
+To convert detection range to location error distance:
 
 - R95, the distance from the receiver within which 95% of its detections
   occur: SD ≈ R95 / 2.45. Treats the animal’s true position, when
