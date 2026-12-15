@@ -43,5 +43,10 @@ Imports:
 RoxygenNote: 7.3.2
 Roxygen: list(markdown = TRUE)
 Suggests: 
-    rmarkdown
+    rmarkdown,
+    elevatr,
+    ggnewscale,
+    ggspatial,
+    marmap,
+    rnaturalearth
 VignetteBuilder: knitr
