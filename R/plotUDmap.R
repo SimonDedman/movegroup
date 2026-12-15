@@ -66,11 +66,11 @@
 #' centred on the map; distances from the map centre are true and the scale is nearly constant
 #' across regional maps. You can set any CRS that sf::st_crs() understands, 
 #' e.g. 32617 or "EPSG:32617" (UTM zone 17N). See Details.
-#' @param generalUDpct Numerical. Utilization Distribution \% in decimals for the contour level
-#' depicting general space use areas within the UD surface. Typically 95\% UD, i.e. 0.95. Default
+#' @param generalUDpct Numerical. Utilization Distribution % in decimals for the contour level
+#' depicting general space use areas within the UD surface. Typically 95% UD, i.e. 0.95. Default
 #' 0.95. Contour lines coloured in 'contour1colour'.
-#' @param coreUDpct Numerical. Utilization Distribution \% in decimals for the contour level depicting
-#' core space use areas within the UD surface. Typically 50\% UD, i.e. 0.5. Default 0.5. Contour
+#' @param coreUDpct Numerical. Utilization Distribution % in decimals for the contour level depicting
+#' core space use areas within the UD surface. Typically 50% UD, i.e. 0.5. Default 0.5. Contour
 #' lines coloured in 'contour2colour'.
 #' @param contour1colour Character. Colour for contour 1 (generalUDpct), default "black".
 #' @param contour2colour Character. Colour for contour 2 (coreUDpct), default "black".
@@ -86,14 +86,14 @@
 #' time gaps between consecutive detections. These long gaps can cause higher uncertainties in the
 #' animals' whereabouts between these detections causing the inclusion of raster cells with
 #' relatively low UD values within the complete UD surface. These very low UD values contain little
-#' information and this parameter provides the option to trim the UD surface to a desired UD \%.
-#' Default is 0.95. This means the 95\% UD surface is plotted on a continuous scale.
+#' information and this parameter provides the option to trim the UD surface to a desired UD %.
+#' Default is 0.95. This means the 95% UD surface is plotted on a continuous scale.
 #' @param surfacecolours Character. Colours of the UD surface. Either the name of a viridis palette ("viridis"
 #' (default, as in plotraster), "magma", "inferno", "plasma", "cividis", "rocket", "mako", "turbo"),
 #' drawn with the core (highest use) in the light end of the palette. Or you can
 #' provide a vector of 2 or more colours from core (highest use) to edge (lowest use), 
 #' e.g. c("#004529", "#EACA08") for green (high use) to yellow (lowest use).
-#' @param surfacelegendtitle Character. Title of the UD surface legend, default "UD \%".
+#' @param surfacelegendtitle Character. Title of the UD surface legend, default "UD %".
 #' @param positionscolour Character. Colour for original animal locations, if xlatlon 
 #' not NULL. Default "white".
 #' @param positionsalpha Numerical. Alpha value for positions, default 0.33, values 
@@ -139,7 +139,7 @@
 #' @param bathycols Character vector. Two colours from deep to shallow. Default c("#090B6A",
 #' "#AFDCF4") (marmap colours).
 #' @param bathylegend Logical. Default TRUE: legend colour bar for depth is added.
-#' @param bathylegendtitle Character. Title of the depth legend. Default "Depth [m]".
+#' @param bathylegendtitle Character. Title of the depth legend. Default "Depth \[m\]".
 #' @param addtopo Logical. Default FALSE. If TRUE: a topography raster (elevation above sea level,
 #' values > 0 m) is added on land. Can be combined with addbathy = TRUE (ocean depth and land
 #' elevation get separate colour scales). With addtopo = TRUE the land layer from addland is drawn
@@ -158,7 +158,7 @@
 #' @param topocols Character vector. Two or more colours from low to high elevation. Default
 #' c("#7A9A65", "#E0D5A4", "#9C7A54", "#F2EFE9") (green, sand, brown, light grey).
 #' @param topolegend Logical. Default FALSE. If TRUE: legend colour bar for elevation is added.
-#' @param topolegendtitle Character. Title of the elevation legend. Default "Elevation [m]".
+#' @param topolegendtitle Character. Title of the elevation legend. Default "Elevation \[m\]".
 #' @param customraster Your own background raster, drawn as the bottom layer instead of the
 #' bathymetry and topography (addbathy and addtopo are then ignored, with a message). Either the
 #' path to a raster file that terra::rast() can read (e.g. ".tif", ".nc", or ".grd" of the raster
@@ -172,7 +172,7 @@
 #' range are not drawn, e.g. c(-Inf, 0) to draw only the sea of a depth/elevation raster. Default
 #' NULL: all values are drawn.
 #' @param customrasterlegend Logical. Default TRUE: legend colour bar for the raster is added.
-#' @param customrasterlegendtitle Character. Title of the raster legend. Default "Depth [m]".
+#' @param customrasterlegendtitle Character. Title of the raster legend. Default "Depth \[m\]".
 #' @param customrasterabslabels Logical. Default FALSE. If TRUE: the legend shows absolute values,
 #' e.g. depths as 2000 instead of -2000 (as the bathymetry legend). Use FALSE for rasters with
 #' meaningful negative values, e.g. temperature.
@@ -244,7 +244,7 @@
 #' "fancy_orienteering", "nautical" or "minimal".
 #' @param northarrowsize Numeric. Height and width of the north arrow in cm. Default 1.0.
 #' @param plottitle Title of the resultant plot. Default NULL generates the title automatically as
-#' "Aggregated 'generalUDpct' \% and 'coreUDpct' \% UD contours". Use "" for no title.
+#' "Aggregated 'generalUDpct' % and 'coreUDpct' % UD contours". Use "" for no title.
 #' @param plotsubtitle Plot subtitle, default "Scaled contours". Can add the n of your individuals.
 #' NULL for no subtitle.
 #' @param plotcaption Plot caption, default "movegroup" + today's date. NULL for no caption.
@@ -300,17 +300,17 @@
 #' ## Contour labels and legends
 #' If generalUDpct is 0.95 and coreUDpct is 0.5, the contours are labelled "General use" and "Core
 #' use" (common definitions, easier to understand for non-ecologists); other values are labelled
-#' e.g. "91\% UD". Legend order from top to bottom: contours, UD surface, positions, centre of
+#' e.g. "91% UD". Legend order from top to bottom: contours, UD surface, positions, centre of
 #' activity, depth (or customraster), elevation.
 #'
 #' ## UD surface colours and legend
-#' The UD surface shows the volumetric UD values: the value of a cell is the smallest UD \% whose
+#' The UD surface shows the volumetric UD values: the value of a cell is the smallest UD % whose
 #' area contains the cell, so low values are the core (most used) and high values the edge. The
 #' values are drawn as they are (not rescaled). The colour scale runs from 0 to surfaceUDpct with
-#' trim = TRUE (cells above surfaceUDpct are not drawn), or from 0 to 100 \% with trim = FALSE
-#' (whole UD). With the same surfaceUDpct and trim, a colour therefore means the same UD \% on every
+#' trim = TRUE (cells above surfaceUDpct are not drawn), or from 0 to 100 % with trim = FALSE
+#' (whole UD). With the same surfaceUDpct and trim, a colour therefore means the same UD % on every
 #' map, e.g. for comparing groups or seasons. The legend is reversed, with the core (0) at the top,
-#' and has a label every 25 \% plus one at the top of the scale; a label less than 10 percentage
+#' and has a label every 25 % plus one at the top of the scale; a label less than 10 percentage
 #' points below the top is left out so that the labels do not overlap. Examples: surfaceUDpct =
 #' 0.95 gives 0, 25, 50, 75, 95; 0.9 gives 0, 25, 50, 75, 90; 0.8 gives 0, 25, 50, 80; 0.5 gives
 #' 0, 25, 50. 
@@ -322,7 +322,7 @@
 #' map projection with sf::st_transform() (no resampling of UD cells). Bathymetry and topography are
 #' projected with terra::project() (bilinear). In EPSG:3857 and in lon/lat, distances vary with
 #' latitude, so a scale bar is only correct near its own latitude; ggspatial warns "Scale on map
-#' varies by more than 10\%" on maps spanning many degrees of latitude. Use mapcrs = "aeqd" for an
+#' varies by more than 10%" on maps spanning many degrees of latitude. Use mapcrs = "aeqd" for an
 #' accurate scale bar. The map then shows the smallest rectangle around the requested lon/lat
 #' extent, and bathymetry, EEZ and landmasses are downloaded for the lon/lat range of that
 #' rectangle. Tracks across the antimeridian (180 degrees) are not supported.
@@ -417,7 +417,7 @@
 #' connection. Try again, or switch the layer off (addbathy, addeez, addland, addtopo = FALSE). Use
 #' a permanent cachedir for offline use.
 #'
-#' 4. GDAL error 1 / [readValues] cannot read values: the bathymetry download was corrupted while
+#' 4. GDAL error 1 / \[readValues\] cannot read values: the bathymetry download was corrupted while
 #' read in a synced or network folder. Use a local cachedir.
 #'
 #' @return A ggplot object (the map), which is also saved as filesavename in savedir. With xlatlon,
