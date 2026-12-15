@@ -31,6 +31,7 @@ movegroup(
   writeRasterExtension = ".asc",
   writeRasterDatatype = "FLT4S",
   absVolumeAreaSaveName = "VolumeArea_AbsoluteScale.csv",
+  barplotDiagnostics = TRUE,
   savedir = tempdir(),
   saveAreaCT = FALSE,
   alerts = TRUE
@@ -161,6 +162,15 @@ raster::writeRaster param datatype. Default "FLT4S". TO DEPRECIATE.}
 
 \item{absVolumeAreaSaveName}{File name plus extension where UD estimates are saved. Default
 "VolumeArea_AbsoluteScale.csv".}
+
+\item{barplotDiagnostics}{Logical. If TRUE (default), produces a diagnostic
+bar plot and a .csv table reporting the number of locations per individual
+ID, as well as the total across all individuals, prior to model fitting.
+Useful for quickly checking data coverage and spotting individuals with
+few relocations before running potentially long dBBMM/dBGB calculations.
+Barplots coloured in red highlight groups or IDs than are removed prior
+to model fitting.
+Set to FALSE to skip this diagnostic step. Default TRUE.}
 
 \item{savedir}{Save outputs to a temporary directory (default) else change
 to desired directory e.g. "/home/me/folder". Do not use getwd() for this.
