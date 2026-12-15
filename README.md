@@ -14,7 +14,6 @@ downloads](https://cranlogs.r-pkg.org/badges/movegroup)](https://cran.r-project.
 <!-- badgeplacer(location = ".", status = "active", githubaccount = SimonDedman, githubrepo = movegroup, branch = master, name = "README.Rmd") -->
 
 <p align="center">
-
 <img src="man/figures/logo.png" width="200">
 </p>
 
@@ -444,13 +443,37 @@ plotraster(
 
 If you’ve setup your Google maps API, you can expect graphics such as:
 
-<figure>
-<img src="./vignettes/figures/plotrasterVignette.png"
-alt="plotraster-output" />
-<figcaption aria-hidden="true">plotraster-output</figcaption>
-</figure>
+![plotraster-output](./vignettes/figures/plotrasterVignette.png) \*\*\*
 
-------------------------------------------------------------------------
+### plotUDmap
+
+While `plotraster` is a useful function to prepare submission-ready
+visualisations of your dBBMM/dBGB-derived UDs, it may sometimes be
+informative to plot the UDs together with environmental information such
+as elevation (bathymetry or topography), temperature information, or
+habitat suitability rasters.
+
+We therefore wrote the `plotUDmap` function that plots the general
+(e.g. 95pct) and core (e.g. 50pct) utilization distribution (UD)
+contours of a group-level UD raster from `movegroup` on a map optionally
+with bathymetry, land elevation, landmasses, state borders and EEZ
+boundaries. Similar to `plotraster`, the function still contains
+functionality to visualize the entire UD surface area on a continuous
+scale, geographic locations of individual listening stations
+(e.g. acoustic receivers), original animal positions, their centre of
+activity. However, `plotUDmap` replaces the ggmap basemaps (i.e. google
+or stadia) from `plotraster` by basemap layers of bathymetry,
+topography, land, EEZs, and state borders, which are all downloaded
+automatically and stored in ‘cachedir’. The function allows specifying
+user-preferred rasters and aesthetics such as contour line types,
+contour labels, legends, and theme. An optional scalebar and north arrow
+can be added.or a user-specified background raster.
+
+If you use ‘plotUDmap’ with its defaults, use data from an aquatic
+species, and add a scalebar and north arrow you can expect maps that
+look like this:
+
+![plotUDmap-output](./vignettes/figures/plotUDmapVignette.png) \*\*\*
 
 ### Location error
 
