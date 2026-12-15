@@ -124,6 +124,14 @@
 #' raster::writeRaster param datatype. Default "FLT4S". TO DEPRECIATE.
 #' @param absVolumeAreaSaveName File name plus extension where UD estimates are saved. Default
 #' "VolumeArea_AbsoluteScale.csv".
+#' @param barplotDiagnostics  Logical. If TRUE (default), produces a diagnostic
+#' bar plot and a .csv table reporting the number of locations per individual
+#' ID, as well as the total across all individuals, prior to model fitting.
+#' Useful for quickly checking data coverage and spotting individuals with
+#' few relocations before running potentially long dBBMM/dBGB calculations. 
+#' Barplots coloured in red highlight groups or IDs than are removed prior
+#' to model fitting.
+#' Set to FALSE to skip this diagnostic step. Default TRUE.
 #' @param savedir Save outputs to a temporary directory (default) else change
 #' to desired directory e.g. "/home/me/folder". Do not use getwd() for this.
 #' Do NOT include terminal slash. Default tempdir().
@@ -297,6 +305,7 @@ movegroup <- function(
     writeRasterExtension = ".asc",
     writeRasterDatatype = "FLT4S",
     absVolumeAreaSaveName = "VolumeArea_AbsoluteScale.csv",
+    barplotDiagnostics = TRUE, # diagnostic bar plot + .csv of location counts (total and per ID)
     savedir = tempdir(), # save outputs to a temporary directory (default) else change to current
     # directory e.g. "/home/me/folder". Subdirectory based on model choice is automatically created. Do not use getwd() here. This is the "root" directory. Do not specify potential grouping variables here.
     saveAreaCT = FALSE, # save tiny individual core and general use areas tables
@@ -380,6 +389,30 @@ movegroup <- function(
     stop("Datetime column must be POSIXct")
   }
   
+  # Check the the spatial spread of the input data. A single ID with all 
+  # relocations in the same place may cause the calculations to fail.
+  nomoveAnimals <- unique(data$ID)[
+    vapply(unique(data$ID), function(x) {
+      nrow(unique(data[data$ID == x, c("Lat", "Lon")])) == 1
+    }, logical(1))
+  ]
+  if (length(nomoveAnimals) > 0) {
+    for (nomoveID in nomoveAnimals) {
+      spatSpread <- unique(data[data$ID == nomoveID, c("Lat", "Lon")])
+      warning(
+        "Individual '", nomoveID, "' has ",
+        nrow(data[data$ID == nomoveID, ]),
+        " locations, but all are at the identical Lat/Lon coordinates (",
+        spatSpread$Lat, ", ", spatSpread$Lon,
+        "). This individual shows no movement, which may cause model ",
+        "fitting to fail. Please check your input data.",
+        call. = FALSE,
+        immediate. = TRUE # force warning message to show immediately in case
+        # crash occurs later, so that user has necessary hint to diagnose
+      )
+    }
+  }
+  
   # Add movelocationerror and dbblocationerror as columns if they're vectors, else their length
   # desyncs from nrow(data) if any IDs < windowsize
   if (nrow(data) == length(moveLocError)) data$moveLocError <- moveLocError
@@ -397,7 +430,79 @@ movegroup <- function(
   data <- cbind(data, cord.UTM) # 1308 x 7
   rm(list = c("cord.UTM", "cord.dec"))
   
-  # A dBBMM or dBGB is not run if total detections of individual < window size (default value, 31).
+  # Prepare some simple diagnostics that show number of relocations per group
+  # and per individual.
+  if (barplotDiagnostics) {
+    # per ID
+    nrrelocs <- data |>
+      dplyr::group_by(ID) |>
+      dplyr::summarise(n = dplyr::n()) |>
+      dplyr::ungroup()
+    # overall
+    nrrelocs <- dplyr::bind_rows(
+      data.frame(ID = "All", n = nrow(data)),
+      nrrelocs
+    )
+    # save table
+    write.csv(
+      nrrelocs,
+      file = file.path(savedir, "table_nr_relocations.csv"),
+      row.names = FALSE
+    )
+    # warn the user if individuals will be removed
+    insuffIDs <- nrrelocs$ID[nrrelocs$ID != "All" & nrrelocs$n < dbbwindowsize]
+    if (length(insuffIDs) > 0) {
+      message(
+        "Removing ", length(insuffIDs), " individual(s) with fewer than ",
+        "dbbwindowsize (", dbbwindowsize, ") relocations: ",
+        paste(insuffIDs, collapse = ", "),
+        ". Calculation will continue without them."
+      )
+    }
+    # prepare barplot
+    # make bars that have less total relocs than the dbbwindows size red,
+    # as these individuals will be re
+    barcolor <- ifelse(nrrelocs$n < dbbwindowsize, "red", "grey70")
+    # plot the barplot
+    grDevices::png(
+      filename = file.path(savedir, "barplot_nr_relocations.png"),
+      width = 800,
+      height = 600
+    )
+    barLocs <- graphics::barplot( # create barplot
+      height = nrrelocs$n,
+      names.arg = nrrelocs$ID,
+      col = barcolor,
+      border = "black",
+      ylab = "Nr. locations",
+      las = 2,
+      font.lab = 2,
+      font.axis = 2,
+      cex.lab = 1.3,
+      cex.axis = 1.2,
+      cex.names = 1.2,
+      ylim = c(0, max(nrrelocs$n) * 1.1)
+    )
+    graphics::text( ## add nr. locs on top of bars
+      x = barLocs,
+      y = nrrelocs$n,
+      labels = nrrelocs$n,
+      pos = 3,
+      font = 2,
+      cex = 1.1
+    )
+    # graphics::box()
+    graphics::legend(
+      "topright",
+      legend = c("kept", "removed"),
+      fill = c("grey70", "red"),
+      border = "black",
+      bty = "n"
+    )
+    grDevices::dev.off()
+  }
+  
+  # A dBBMM or dBGB is not run if total detections of individual < window size
   # Below code checks and filters out individuals with insufficient data.
   enoughrelocs <- data |>
     group_by(ID) |>
@@ -406,6 +511,16 @@ movegroup <- function(
     pull(ID)
   data <- data |> filter(ID %in% enoughrelocs)
   rm(enoughrelocs)
+  
+  # Warn the user if there is not enough data and stop the calculations
+  if (nrow(data) == 0) {
+    stop(
+      "No individuals have at least dbbwindowsize (", dbbwindowsize,
+      ") relocations after filtering. Model fitting cannot proceed. ",
+      "See 'table_nr_relocations.csv' / 'barplot_nr_relocations.png' in savedir ",
+      "for a breakdown, or lower dbbwindowsize if appropriate for your data."
+    )
+  }
   
   # Create per-individual move object, project it, construct a dBBMM or dBGB, calculate the volume area
   # within the 50% and 95% contours, save as ASCII.
