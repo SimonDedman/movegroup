@@ -85,7 +85,7 @@ movegroup(
  Lon = "Lon",
  savedir = mysavedir)
 ``` 
-However please appraise yourself of the meaning of the various parameters as they pertain to your data, most notably movement error distance (see moveLocErrorCalc below), and variously buffpct, rasterExtent, rasterResolution, centre for sizing your data and rasters, which has implications for later plotting. It might be that you need to adjust these elements after later seeing the resulting plots from `plotraster`, or if an overly large raster has caused a crash.
+However please appraise yourself of the meaning of the various parameters as they pertain to your data, most notably the location error standard deviation `moveLocError` (see Location error below), and variously buffpct, rasterExtent, rasterResolution, centre for sizing your data and rasters, which has implications for later plotting. It might be that you need to adjust these elements after later seeing the resulting plots from `plotraster`, or if an overly large raster has caused a crash.
 
 ***
 
@@ -220,13 +220,158 @@ If you've setup your Google maps API, you can expect graphics such as:
 
 ***
 
+### Location error
+
+`moveLocError` is the standard deviation (SD) of each position's location error, in metres. `movegroup()` passes it to `move::brownian.motion.variance.dyn()` and `move::brownian.bridge.dyn()` (dBBMM), or to `move::dynBGBvariance()` and `move::dynBGB()` (dBGB), which square it and use it as the variance of a normally distributed error around each position. Supply a single value for all positions, or a vector with one value per row of `data`.
+
+It is not a confidence interval half-width, a maximum error, or a receiver detection range. Passing any of those overestimates the error: more of the animal's movement is attributed to measurement error, the estimated Brownian motion variance drops, and UD contours become smoother and larger. Versions of movegroup before 2026.11 returned the 95% half-width (about 1.96 SD) from `moveLocErrorCalc()`, and suggested the detection range for acoustic data; results produced that way should be rerun.
+
+Find your data type below and follow its steps. The sources, verbatim quotes, and arithmetic behind this section are in [location_error_sources.md](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md), and for boat GPS in active tracking, [boat_gps_sources.md](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/boat_gps_sources.md); both are also installed with the package, in `system.file("Misc", package = "movegroup")`.
+
+#### 1. State space model output with confidence limits (e.g. aniMotum)
+
+1. Build lower and upper limits for each location. The aniMotum workflow linked under `moveLocErrorCalc` below uses x ± 1.96 × `x.se` and y ± 1.96 × `y.se`, converted to the longitude and latitude columns `lon025`, `lon975`, `lat025` and `lat975`.
+2. Run `moveLocErrorCalc()`, giving the confidence level of your limits as `ci`. Distances are measured on the globe (great circle), so no projection is needed:
+
+``` r
+myMoveLocError <- moveLocErrorCalc(myData, ci = 0.95)
+```
+
+| Your limits are | `ci` |
+|---|---|
+| ±1.96 SE, or 2.5 and 97.5 percent posterior percentiles | 0.95 (default) |
+| ±1.645 SE, or 5 and 95 percent posterior percentiles | 0.90 |
+| ±1 SE | `pnorm(1) - pnorm(-1)` (0.6827) |
+
+Shortcut for aniMotum users: before fitting, aniMotum converts your longitudes and latitudes into Mercator map coordinates in kilometres (unless you supplied your own projection), and reports each location's standard errors, `x.se` and `y.se`, in those Mercator kilometres. They are already SDs, so you can skip building limits and calling `moveLocErrorCalc()`: average them, convert kilometres to metres, and multiply by the cosine of latitude, because Mercator stretches distances by 1 / cos(latitude) (a Mercator kilometre at 60 degrees N is half a real kilometre). If you fitted with your own projection, use steps 1 and 2 instead.
+
+``` r
+myMoveLocError <- (fit$x.se + fit$y.se) / 2 * 1000 * cos(fit$lat * pi / 180)
+```
+
+If your limits are percentiles (e.g. 95%) of a skewed posterior distribution (e.g. light-based geolocation near the equinoxes, or a posterior truncated by a land mask), the SD from `moveLocErrorCalc()` is an approximation, because the conversion assumes normal errors placed symmetrically around the location.
+
+#### 2. Raw Argos data with Kalman filter error ellipses
+
+Argos locations processed with the Kalman filter come with an error ellipse: a semi-major axis and a semi-minor axis (in metres) and an orientation. The state space model packages 'crawl' and 'aniMotum' both treat each semi-axis as √2 × the SD along that axis ([Jonsen et al., 2020](https://doi.org/10.1186/s40462-020-00217-7)). To reduce an ellipse to the single SD that `move` takes:
+
+``` r
+# column names depend on where you downloaded your Argos data
+myData$moveLocError <- sqrt((myData$semi_major^2 + myData$semi_minor^2) / 4)
+```
+
+Treat these values as a minimum. In a stationary test, the Argos error ellipse "included the true position only 15–29% of the time for location codes 3, 2, 1, and A" ([Boyd & Brightsmith, 2013](https://doi.org/10.1371/journal.pone.0063051)). Fitting a state space model (route 1) handles ellipses properly and is the better option. Other ways to reduce an ellipse to one SD are compared in [location_error_sources.md, section 2](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#2-argos-kalman-error-ellipses-semi-major-semi-minor-orientation).
+
+#### 3. Raw Argos data with location classes only
+
+Look up an SD per location class (LC). Use the empirical column matching how your data were processed (Kalman filter or least squares; check your Argos processing settings). The CLS nominal values are the manufacturer's stated one-sigma error radius ([CLS Argos User's Manual](https://www.argos-system.org/wp-content/uploads/2023/01/CLS-Argos-System-User-Manual.pdf), section 3.4). Independent tests disagree on whether real errors are larger or smaller than stated. [Teo et al. (2004)](https://doi.org/10.3354/meps283081), citing [Vincent et al. (2002)](https://doi.org/10.1111/j.1748-7692.2002.tb01025.x), noted that "the precision of these locations may be better than stated by Argos". [Costa et al. (2010)](https://doi.org/10.1371/journal.pone.0008677), tracking free-ranging pinnipeds at sea, found errors "approximately 300% greater for LC-3 and LC-2", but that comparison was against the older Argos values of 150, 350 and 1000 m for LC 3, 2 and 1, which Argos has since relaxed. Against the current values the differences are small: the empirical SDs below are slightly above the CLS bound for LC 3, and similar to or below it for LC 2 and LC 1 (Vincent et al.'s captive-seal values, as reported by Costa et al., convert to SDs of about 236, 389 and 802 m). Wild, diving animals tend to give larger errors than captive or stationary tests, so prefer the empirical columns for wild animals.
+
+| LC | CLS nominal 1 SD (m) | Empirical SD, Kalman filter (m) | Empirical SD, least squares (m) |
+|---|---|---|---|
+| 3 | < 250 | 314 | 288 |
+| 2 | 250 to 500 | 440 | 613 |
+| 1 | 500 to 1500 | 840 | 742 |
+| 0 | > 1500 | 1750 | 2385 |
+| A | none given | 980 | 3667 |
+| B | none given | 1261 | 6696 |
+| Z | invalid: remove these locations | | |
+
+The empirical SDs are sqrt((lat² + lon²) / 2) of the per-axis 68th percentile errors (for one axis, the 68th percentile of absolute error is about 1 SD), from pinnipeds carrying both Argos and Fastloc GPS tags: Kalman filter from [Lowther et al. (2015)](https://doi.org/10.1371/journal.pone.0124754), Table 1 (combined); least squares from [Costa et al. (2010)](https://doi.org/10.1371/journal.pone.0008677), Table 4. Errors vary with species and dive behaviour: Costa et al. found much larger LC A and B errors for deep-diving elephant seals. Longitude errors are typically larger than latitude errors, which a single SD can't represent. Per-class values from further studies are in [location_error_sources.md, section 1](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#1-argos-location-classes-least-squares-and-kalman).
+
+``` r
+lcSD <- c("3" = 314, "2" = 440, "1" = 840, "0" = 1750, "A" = 980, "B" = 1261) # Kalman filter column
+myData <- myData[myData$lc != "Z", ]
+myData$moveLocError <- unname(lcSD[as.character(myData$lc)])
+```
+
+#### 4. GPS
+
+In order of preference:
+
+1. **Measure it with a stationary test of your own tags.** Leave the tags at a fixed point, in conditions as close to deployment as you can (Costa et al. (2010) used four tags for 24 hours), then take the SD of the projected fixes:
+
+    ``` r
+    library(sf)
+    xy <- st_coordinates(st_transform(st_as_sf(testFixes, coords = c("lon", "lat"), crs = 4326), 32617))
+    gpsSD <- sqrt((sd(xy[, "X"])^2 + sd(xy[, "Y"])^2) / 2)
+    # heavy-tail check: compare with the 95th percentile radial distance / 2.45
+    r <- sqrt((xy[, "X"] - mean(xy[, "X"]))^2 + (xy[, "Y"] - mean(xy[, "Y"]))^2)
+    quantile(r, 0.95) / 2.45
+    ```
+
+    If the second number is much larger than `gpsSD`, the error has a heavy tail, so consider the larger value or filtering poor fixes.
+
+2. **Use published values for your tag type**, converted to an SD (see the conversion table below; more values are in [location_error_sources.md, section 3](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#3-gps)):
+    - Fastloc GPS (marine animals): "when Fastloc-GPS locations were calculated using 4 GPS satellites, 50% of locations were within 36 m and 95% within 724 m of the true position. These values improved to 18 and 70 m, respectively, when 6 satellites were used" ([Dujon et al., 2014](https://doi.org/10.1111/2041-210X.12286)). The typical scatter is an SD of about 15 to 30 m, but at 4 satellites the 95% figure implies about 300 m, so filter fixes with few satellites or use a larger SD. Costa et al. (2010) measured a stationary mean error of 36 m with 95% of fixes within 86 m, an SD of about 30 to 35 m.
+    - Terrestrial GPS collars: "The 95% circular error probable (CEP) equalled 106.8 m for locations at all test sites, and varied substantially with canopy cover, terrain obstruction and signal quality categories, ranging from 14.3 m to 557.0 m" ([Lewis et al., 2007](https://doi.org/10.1111/j.1365-2664.2007.01286.x)), i.e. an SD of about 44 m overall (6 to 228 m). Two-dimensional fixes and fixes with a high position dilution of precision (PDOP) were worse.
+
+3. **Estimate a lower bound from HDOP**, if your fixes report the horizontal dilution of precision (HDOP): SD per axis ≈ UERE × HDOP / √2, where UERE (the user equivalent range error) for a single-frequency receiver is about 14.8 m at 95%, i.e. 7.6 m at 1 SD ([GPS Standard Positioning Service Performance Standard, 2020](https://www.gps.gov/sites/default/files/2025-07/2020-SPS-performance-standard.pdf), Appendices A and B). For HDOP = 2 that gives about 11 m. Animal tags usually do worse than this.
+
+**Active tracking** (following the animal by boat and logging the boat's GPS position): the boat's GPS error is small. A dedicated marine receiver with a fixed external antenna, powered throughout the track, is typically specified at 3 m (95% of fixes) with WAAS satellite correction and 10 m without it ([Furuno GP-39 Operator's Guide](https://www.furunousa.com/-/media/sites/furuno/document_library/documents/manuals/public_manuals/gp39_operators_guide.pdf)), or "< 1 meter, 88% typical" with WAAS ([Garmin GPS 24xd specifications](https://static.garmin.com/pumac/GPS24xd_TechSpecs.pdf)). Measured performance is better than these specifications: "high quality, single-frequency GPS receivers attaining horizontal accuracy of ≤1.82 m (5.97 ft.), 95% of the time" without correction ([GPS.gov](https://archive.gps.gov/systems/gps/performance/accuracy/)), and 0.64 to 1.39 m (95%) with WAAS ([FAA WAAS Performance Analysis Report 94, 2025](https://www.nstb.tc.faa.gov/reports/FAA_WAAS_PAN_Report_94_v1.0.pdf)), though these are fixed monitoring stations. That is an SD of about 0.3 to 1.2 m per axis with WAAS, and about 0.7 to 4 m without. For comparison, "GPS-enabled smartphones are typically accurate to within a 4.9 m (16 ft.) radius under open sky" (GPS.gov, same page; the statistic isn't stated). No published at-sea comparison of a boat receiver with a phone was found. Either way, the error is dominated by the distance between boat and animal. If you stayed within D metres of the animal for about 95% of fixes, SD ≈ D / 2.45; adding the GPS error, √(SD_D² + SD_GPS²), changes this little. Sources and their caveats: [boat_gps_sources.md](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/boat_gps_sources.md).
+
+#### 5. Passive acoustic telemetry
+
+**Receiver detections or centres of activity.** No published standard converts a detection range into an SD. Published Brownian bridge studies have used, for example, 200 m as "a conservative estimate of potential COA location error" ([Anderson et al., 2021](https://doi.org/10.3389/fmars.2021.645142)), a median detection range of 300 m ([Lubitz et al., 2023](https://doi.org/10.3389/fmars.2023.1274275)), and the mean distance from the receiver to reassigned detection locations, 216 ± 118 m ([Hardin et al., 2024](https://doi.org/10.1098/rsos.231152)). Most passed a range directly, which by the definition above overestimates the SD. Their stated reasoning is quoted in [location_error_sources.md, section 4](https://github.com/SimonDedman/movegroup/blob/main/inst/Misc/location_error_sources.md#4-passive-acoustic-telemetry). To convert detection range to location error distance:
+
+- R95, the distance from the receiver within which 95% of its detections occur: SD ≈ R95 / 2.45. Treats the animal's true position, when detected, as normally spread around the receiver.
+- R, the maximum detection radius: SD ≈ R / 2. Treats the animal's true position, when detected, as evenly spread over a disc of radius R around the receiver.
+- R50, the distance within which half of the detections occur: SD ≈ R50 / 1.18. Treats the animal's true position, when detected, as normally spread around the receiver, as for R95.
+
+R95 and R50 describe where detected tags were. They are not the detection ranges a range test reports (the distance at which a given share of transmissions is heard, e.g. D50 for 50%), because more of the area around a receiver lies far from it than near it. To get R95 and R50 from a range test, weight the fitted detection curve by distance:
+
+``` r
+# rangeTest: one row per test transmission, with distance (m) and detected (0/1)
+fit <- glm(detected ~ distance, family = binomial, data = rangeTest)
+d <- seq(0, 2 * max(rangeTest$distance), length.out = 10000)
+p <- predict(fit, data.frame(distance = d), type = "response") # check tail(p) is near 0
+w <- p * d # P(detect | d) x circumference at d: share of detections from distance d
+cdf <- cumsum(w) / sum(w)
+R95 <- d[which(cdf >= 0.95)[1]]
+R50 <- d[which(cdf >= 0.50)[1]]
+c(R95 = R95, R50 = R50, ratio = R95 / R50)
+```
+
+This assumes animals are spread evenly around the receiver. In a simulated range test with D50 = 300 m, this gave R50 = 231 m, so using D50 in place of R50 overstated it by about 30%. The ratio R95 / R50 shows which shape fits: about 2.08 if positions are normally spread, about 1.38 if evenly spread over a disc. Typical logistic detection curves fall between the two (1.8 in the simulation), so R95 / 2.45 and R50 / 1.18 give a plausible range for the SD.
+
+Then state the conversion choice and above assumptions in your methods. A detection-probability curve is not the same thing as a location-error distribution.
+
+Where 2.45, 2, and 1.18 come from:
+
+1. `move` assumes each position's error is normal with SD σ, independently in x (east-west) and y (north-south).
+2. The straight-line distance from the true position to the recorded one is r = √(x² + y²). With equal σ on both axes, r follows a Rayleigh distribution, whose cumulative probability is P(r ≤ R) = 1 − exp(−R² / 2σ²).
+3. Solving that for the radius R containing a fraction p of fixes gives R = σ × √(−2 ln(1 − p)).
+    - p = 0.95: √(−2 ln 0.05) = √5.99 = 2.4477, so 95% of fixes lie within 2.45σ, and σ = R95 / 2.45.
+    - p = 0.50: √(2 ln 2) = 1.1774, so half the fixes lie within 1.18σ, and σ = R50 / 1.18.
+    - The 2 is different: for positions spread evenly over a disc of radius R, the variance along each axis is R² / 4, so σ = R / 2.
+
+It's 2.45 rather than the familiar 1.96 because 1.96 covers 95% along one axis. A circle has to catch error in both axes at once, so it must reach further out to hold 95% of fixes.
+
+**Fine-scale positioning systems (e.g. the VEMCO/Innovasea Positioning System, VPS).** Horizontal position error (HPE) is a unitless sensitivity index, not metres. Calibrate it with fixed reference or sync tags to get the measured error for each HPE bin ([Smith, 2013](https://oceans-research.com/?p=2486)). If the calibration gives twice the distance root mean square error (2DRMS, 2 × √(σx² + σy²)), SD ≈ 2DRMS / 2.83.
+
+#### Converting other error statistics to an SD
+
+These divisors assume normally distributed errors, equal in both axes. Real telemetry errors usually have heavier tails: most fixes are close to the truth, but a few are much further off than a normal distribution allows. For Fastloc GPS with 4 satellites, the median error of 36 m implies an SD of about 31 m, which predicts 95% of fixes within about 76 m, but the measured figure was 724 m ([Dujon et al., 2014](https://doi.org/10.1111/2041-210X.12286)). For Argos LC A, the mean radial error was 31.5 km but the 68th percentile only 6.2 km, because a few huge errors drag the mean up ([Costa et al., 2010](https://doi.org/10.1371/journal.pone.0008677), Table 4). If you have two statistics (e.g. a median and a 95th percentile), convert both and compare.
+
+| Statistic | Divide by |
+|---|---|
+| One-axis 95% confidence half-width (±) | 1.96 |
+| One-axis 90% confidence half-width (±) | 1.645 |
+| One-axis 68th percentile of absolute error | 1 |
+| Radius containing 95% of fixes (R95, 95% circular error probable, CEP95) | 2.45 |
+| Median radial error (circular error probable, CEP or CEP50) | 1.18 |
+| Mean radial error | 1.25 |
+| Distance root mean square (DRMS), √(σx² + σy²) | 1.41 |
+| Twice the distance root mean square (2DRMS), 2 × √(σx² + σy²) | 2.83 |
+
+A single SD can't fit both the tight core and the outliers, and `move` treats a fix far outside its SD as real movement, inflating the Brownian motion variance and adding false excursions to the UD. So remove outliers before running `movegroup()` (e.g. a speed filter such as `argosfilter::sdafilter()`, dropping GPS fixes with few satellites or a high HDOP, dropping Argos LC Z), or fit a state space model and use route 1 (aniMotum combines a speed filter with a much larger error for poorer location classes), and failing both, lean towards the larger SD.
+
 ### moveLocErrorCalc
 
-moveLocError Calculator for ARGOS or State Space Models Resulting in 95percent LatLon Confidence Intervals
+moveLocError calculator for state space model locations with latlon confidence intervals.
 
-Builds a dataframe of original locations plus rowmeans of mean distance of location extremities lon975, lat; lon025, lat; lon, lat975; lon, lat025 from the centre point lon, lat.
+Converts per-location latitude and longitude confidence limits into the standard deviation of the location error in metres, for `movegroup(moveLocError)`. For each location it measures the mean distance from the centre point (lon, lat) to the four limit points (lon, lat975), (lon975, lat), (lon, lat025) and (lon025, lat), then divides by the normal quantile matching `ci` (1.96 for the default 95% limits). See route 1 under Location error above.
 
-`movegroup`'s `moveLocError` parameter allows a vector of error distances corresponding to the same-length vector of positions supplied in your dataset. For acoustic data, the error is likely static, in which case one can use a single value which is repeated for all positions. For satellite data, each position can have a different error based on changing strength of satellite uplink connection, number of satellites for triangulation, etc. If you have positions possibly filtered by `argosfilter::sdafilter` and with state space models applied using the `aniMotum` package (a process you can follow thanks to scripts [1](https://github.com/SimonDedman/SavingTheBlue/blob/main/R/06A_Filter_SPOT_data_argosfilter.R) & [2](https://github.com/SimonDedman/SavingTheBlue/blob/main/R/06B_CTCRW_SSM_SPOT_using_aniMotum.R) by Vital Heim), this function converts those 95% confidence interval latitude and longitude locations into a mean error distance per position.
+If you have positions possibly filtered by `argosfilter::sdafilter` and with state space models applied using the `aniMotum` package (a process you can follow thanks to scripts [1](https://github.com/SimonDedman/SavingTheBlue/blob/main/R/06A_Filter_SPOT_data_argosfilter.R) & [2](https://github.com/SimonDedman/SavingTheBlue/blob/main/R/06B_CTCRW_SSM_SPOT_using_aniMotum.R) by Vital Heim), this function converts those 95% confidence interval latitude and longitude locations into a location error SD per position.
 
 ***
 

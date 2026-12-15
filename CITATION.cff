@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "movegroup: visualizing and quantifying space use data for groups of animals"
+doi: "10.5281/zenodo.10607926"
+abstract: >-
+  R package that scales individual-level space use analysis up to groups. It calculates dynamic
+  Brownian bridge movement models or dynamic bivariate Gaussian bridges for individual animals,
+  then visualises and quantifies space use for individuals aggregated in groups. Written for
+  passive acoustic telemetry, it also accounts for unbalanced receiver array designs and handles
+  satellite tag data.
+authors:
+  - family-names: Dedman
+    given-names: Simon
+    orcid: "https://orcid.org/0000-0002-9108-972X"
+    affiliation: "Florida International University"
+  - family-names: van Zinnicq Bergmann
+    given-names: Maurits
+    orcid: "https://orcid.org/0000-0002-8414-5025"
+  - family-names: Heim
+    given-names: Vital
+    orcid: "https://orcid.org/0000-0002-8492-9196"
+repository-code: "https://github.com/SimonDedman/movegroup"
+url: "https://cran.r-project.org/package=movegroup"
+license: MIT
+keywords:
+  - home range
+  - space use
+  - movement ecology
+  - acoustic telemetry
+  - dynamic Brownian bridge movement model
+  - R

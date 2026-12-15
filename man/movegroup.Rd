@@ -80,11 +80,14 @@ This can markedly increase computing time. Check the time intervals in your data
 interval at which the tag was set (in minutes). Higher values to this argument reduce calculation time."
 The here provided function automatically divides your chosen duration by 15 or 20.1 depending on your model choice.}
 
-\item{moveLocError}{location.error (m) in the 'brownian.bridge.dyn' function and locErr (m) in the 'dynBGB' function
-in the 'move' package. Numeric. Either single or a vector of length nrow data. If using passive acoustic data
-this is the detection range of the receiver(s). Default 1. See moveLocErrorCalc function for
-satellite data with state space modelled locations with 95\% confidence intervals for latlon i.e.
-lat and lon025 and 975.}
+\item{moveLocError}{Standard deviation of the location error, in metres. Passed as location.error to
+'brownian.bridge.dyn' and locErr to 'dynBGB' in the 'move' package, which square it and use it as the
+variance of a normally distributed location error. It is NOT a confidence interval half-width, a
+maximum error, or a detection range: passing those overestimates the location error, lowers the
+estimated Brownian motion variance, and smooths and enlarges the UD contours. Numeric. Either single
+or a vector of length nrow data. Default 1. For state space modelled locations with latlon
+confidence limits (e.g. aniMotum), use moveLocErrorCalc. For raw GPS, raw Argos, and acoustic data,
+see the "Location error" section of the vignette for how to choose a standard deviation.}
 
 \item{timeDiffLong}{Single numeric value. Threshold value in units set via 'timeDiffUnits' designating the length
 of long breaks in re-locations. Allows setting movement segments that correspond to long time gaps to FALSE so they

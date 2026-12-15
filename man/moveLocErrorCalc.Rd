@@ -2,18 +2,19 @@
 % Please edit documentation in R/moveLocErrorCalc.R
 \name{moveLocErrorCalc}
 \alias{moveLocErrorCalc}
-\title{moveLocError calculator for ARGOS or state space models resulting in 95percent latlon confidence intervals}
+\title{moveLocError calculator for state space model locations with latlon confidence intervals}
 \usage{
 moveLocErrorCalc(
   x,
   loncol = "lon",
   latcol = "lat",
   latloncrs = 4326,
-  projectedcrs = 32617,
+  projectedcrs = NULL,
   lon025 = "lon025",
   lon975 = "lon975",
   lat025 = "lat025",
-  lat975 = "lat975"
+  lat975 = "lat975",
+  ci = 0.95
 )
 }
 \arguments{
@@ -26,35 +27,66 @@ counterparts.}
 
 \item{latloncrs}{CRS of x, default 4326, numeric.}
 
-\item{projectedcrs}{CRS to project to, should match your region, default 32617, numeric. See
-movegroup projectedCRS.}
+\item{projectedcrs}{Default NULL: distances are measured on the globe (great circle distance in
+metres, via sf), so no projection is needed and results are correct anywhere. Optionally a
+metric CRS (numeric EPSG code) to project to and measure straight-line distances in, as in
+versions before 2026.11 (which defaulted to 32617, UTM zone 17N). A projection that doesn't
+preserve distance in your region (e.g. Web Mercator, 3857, or a UTM zone far from your data)
+distorts the result.}
 
-\item{lon025}{Name of low 2.5\% confidence interval longitude column in x, character. Default
-"lon025".}
+\item{lon025}{Name of the lower confidence limit longitude column in x (the 2.5 percent limit
+when ci = 0.95), character. Default "lon025".}
 
-\item{lon975}{Name of high 2.5\% confidence interval longitude column in x, character. Default
-"lon975".}
+\item{lon975}{Name of the upper confidence limit longitude column in x (the 97.5 percent limit
+when ci = 0.95), character. Default "lon975".}
 
-\item{lat025}{Name of low 2.5\% confidence interval latitude column in x, character. Default
-"lat025".}
+\item{lat025}{Name of the lower confidence limit latitude column in x (the 2.5 percent limit
+when ci = 0.95), character. Default "lat025".}
 
-\item{lat975}{Name of high 2.5\% confidence interval latitude column in x, character. Default
-"lat975".}
+\item{lat975}{Name of the upper confidence limit latitude column in x (the 97.5 percent limit
+when ci = 0.95), character. Default "lat975".}
+
+\item{ci}{Confidence level of the limits in x, a single number between 0 and 1. Default 0.95,
+i.e. limits at about +-1.96 standard errors, as produced by adding and subtracting 1.96 x SE to
+aniMotum state space model locations, or by 2.5 and 97.5 percent posterior percentiles. Use
+0.6827 (i.e. pnorm(1) - pnorm(-1)) if your limits are +-1 SE.}
 }
 \value{
-Dataframe of original locations plus rowmeans of mean distance of location extremities,
-for use in movegroup::movegroup(moveLocError).
+Numeric vector, one value per row of x: the standard deviation of the location error in
+metres, for use in movegroup::movegroup(moveLocError). Rows whose limits
+equal the location (e.g. exact GPS fixes) return 0, which movegroup replaces with 0.00001.
 }
 \description{
-Builds a dataframe of original locations plus rowmeans of mean distance of location extremities
-lon975, lat; lon025, lat; lon, lat975; lon, lat025 from the centre point lon, lat.
+Converts per-location latitude and longitude confidence limits (e.g. from a state space model
+fitted with aniMotum, or posterior percentiles from a Bayesian geolocation model) into the
+standard deviation of the location error in metres, which is what movegroup(moveLocError)
+expects. For each location it measures the distance from the centre point (lon, lat) to the
+four limit points (lon, lat975), (lon975, lat), (lon, lat025) and (lon025, lat), takes their
+mean, and divides it by the normal quantile matching the confidence level \code{ci} (1.96 for 95
+percent limits).
 }
 \details{
-Use on your data object from movegroup::movegroup(data).
+Use on your data object from movegroup::movegroup(data). The functions movegroup passes
+moveLocError to (move::brownian.bridge.dyn, move::brownian.motion.variance.dyn, move::dynBGB,
+move::dynBGBvariance) treat it as the standard deviation of a normally distributed location
+error, not as a confidence interval half-width. Versions of moveLocErrorCalc before 2026.11
+returned the half-width (about 1.96 x SE for 95 percent limits), overestimating the location
+error by that factor. The conversion assumes normally distributed errors, with limits placed
+symmetrically around the location. If your limits are percentiles of a skewed posterior
+distribution, the result is an approximation of the standard deviation.
+
+If you have no confidence limits (raw GPS, raw Argos without a state space model, acoustic
+telemetry), do not use this function: pass a standard deviation in metres directly to
+movegroup(moveLocError). See the "Location error" section of the vignette for values by data
+type. The sources, quotes, and arithmetic behind those values are in
+system.file("Misc", "location_error_sources.md", package = "movegroup") and, for boat GPS in
+active tracking, system.file("Misc", "boat_gps_sources.md", package = "movegroup").
 }
 \examples{
 data(argosFiltered)
 myMoveLocError <- moveLocErrorCalc(argosFiltered)
+# limits built as +-1 SE instead of +-1.96 SE:
+# myMoveLocError <- moveLocErrorCalc(myData, ci = pnorm(1) - pnorm(-1))
 
 }
 \author{

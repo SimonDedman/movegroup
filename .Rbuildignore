@@ -5,3 +5,6 @@
 ^LICENSE\.md$
 cran-comments.md
 README.Rmd
+^CLAUDE\.md$
+^\.claude$
+^CITATION\.cff$
